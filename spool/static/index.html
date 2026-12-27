@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spool · Webhook lab</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="3.4" transform="rotate(-30 18 18)">
+            <ellipse cx="18" cy="10" rx="12" ry="5" />
+            <ellipse cx="18" cy="18" rx="12" ry="5" />
+            <ellipse cx="18" cy="26" rx="12" ry="5" />
+          </g>
+        </svg>
+        Spool <span id="mode" hidden>Demo</span>
+      </div>
+      <div class="connection">
+        <span id="status" role="status">Connecting</span><code id="host"></code>
+      </div>
+      <button id="connect">Capture guide</button>
+    </header>
+    <main>
+      <section id="inbox" aria-label="Inbox">
+        <div class="title">
+          <h2>Inbox</h2>
+          <span class="count" id="count"></span>
+          <button class="quiet" id="refresh" title="Refresh inbox" aria-label="Refresh inbox">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
+          </button>
+        </div>
+        <div class="fields">
+          <input
+            type="search"
+            aria-label="Filter by event or channel"
+            id="query"
+            placeholder="Find event or channel"
+          />
+          <select id="filter" aria-label="Replay status">
+            <option value="all">All</option>
+            <option value="new">New</option>
+            <option value="good">Sent</option>
+            <option value="bad">Failed</option>
+          </select>
+        </div>
+        <div id="list"></div>
+        <p class="retention">Retains the latest 100 events</p>
+      </section>
+      <section id="detail" aria-label="Event details">
+        <button class="quiet" id="back">← Inbox</button>
+        <div id="blank" hidden>
+          <h1>Waiting for a webhook</h1>
+          <p>Send a request to a channel to inspect it here.</p>
+          <button id="start">Show capture command</button>
+        </div>
+        <div id="event" hidden>
+          <div class="event-head">
+            <div class="meta">
+              <div class="path">
+                <b id="method"></b><code id="channel"></code><span id="number"></span>
+              </div>
+              <h1 id="name"></h1>
+              <p id="stamp"></p>
+            </div>
+            <div class="tools">
+              <button id="replay">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 6v6h6M4 12a8 8 0 1 1 2 6" />
+                </svg>
+                Replay
+              </button>
+              <button id="remove" aria-label="Delete event" title="Delete event">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <nav aria-label="Event views">
+            <button data-view="fault" aria-pressed="true">Fault lab</button>
+            <button data-view="body">Payload</button>
+            <button data-view="headers">Headers</button>
+            <button data-view="history">Replays<span id="attempts" class="count"></span></button>
+          </nav>
+          <article id="fault">
+            <div class="lab-intro">
+              <div>
+                <h2>Lost acknowledgement</h2>
+                <p>Drop the connection after the receiver commits, then retry the same delivery.</p>
+              </div>
+              <button class="primary" id="run">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 4 13 8-13 8Z" /></svg>
+                <span>Run experiment</span>
+              </button>
+            </div>
+            <div id="evidence" aria-live="polite"></div>
+            <details class="notes">
+              <summary>How this experiment works</summary>
+              <p>
+                Spool starts a disposable HTTP server on loopback and sends the original body twice to
+                each of two handlers. Both commit to SQLite and close the first connection before
+                returning a status.
+              </p>
+              <p>
+                The second handler uses a unique index on the delivery key. A second receipt can point to
+                an existing effect. Counts come from the database before cleanup. The experiment never
+                contacts your replay target.
+              </p>
+            </details>
+          </article>
+          <article id="body" hidden>
+            <div class="section-head">
+              <h2 id="format"></h2>
+              <button id="pretty" aria-pressed="false">Format JSON</button
+              ><button id="copy">Copy</button>
+            </div>
+            <pre id="payload" tabindex="0"></pre>
+          </article>
+          <article id="headers" hidden>
+            <h2>Request headers</h2>
+            <p>Values outside the capture allowlist are removed before storage.</p>
+            <dl id="pairs"></dl>
+          </article>
+          <article id="history" hidden>
+            <h2>Replay history</h2>
+            <p id="destination"></p>
+            <div id="deliveries"></div>
+          </article>
+        </div>
+      </section>
+    </main>
+    <dialog id="guide" aria-labelledby="guide-title">
+      <form method="dialog"><button autofocus>Close</button></form>
+      <h2 id="guide-title">Capture a delivery</h2>
+      <p>
+        Run this example in a terminal. Choose your own channel by changing <code>orders</code> in the
+        URL.
+      </p>
+      <pre id="sample"></pre>
+      <button id="copy-sample">Copy command</button>
+      <p>
+        POST, PUT and PATCH are supported up to 1 MiB. Keep test data synthetic. Payloads and replay
+        response previews are stored without redaction.
+      </p>
+      <p id="storage"></p>
+    </dialog>
+    <dialog id="prompt" aria-labelledby="prompt-title">
+      <h2 id="prompt-title"></h2>
+      <p id="message"></p>
+      <form method="dialog">
+        <button value="no" autofocus>Cancel</button><button value="yes" id="confirm"></button>
+      </form>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

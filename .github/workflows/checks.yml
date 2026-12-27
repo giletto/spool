@@ -1,0 +1,44 @@
+name: Checks
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.11', '3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -v
+      - run: node --check spool/static/app.js
+      - run: python -m pip install --no-deps .
+      - name: Check the installed command and packaged UI
+        working-directory: ${{ runner.temp }}
+        run: |
+          spool --help
+          python - <<'PY'
+          from spool.server import ASSETS, STATIC
+          for name, _ in ASSETS.values():
+              assert (STATIC / name).is_file(), name
+          PY
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m unittest discover -s browser -v
+      - run: python scripts/portable.py && python dist/spool.pyz --help
