@@ -1,0 +1,37 @@
+    <meta name="description" content="Run the same webhook twice and inspect the committed SQLite rows. Compare a naive receiver with an idempotent one in your browser.">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./sandbox.css">
+<!-- controls -->
+    <div id="startup" role="status">
+      <h1>What survives a lost response?</h1>
+      <p id="progress">Starting Python and a temporary SQLite database in this tab…</p>
+      <a id="reload" href="./" hidden>Reload demo</a>
+      <noscript>Enable JavaScript to start the experiment.</noscript>
+      <p><a href="https://github.com/giletto/spool">Read the source and run locally ↗</a></p>
+    </div>
+    <dialog id="compose" aria-labelledby="compose-title">
+      <h2 id="compose-title">New event</h2>
+      <p>Use a synthetic payload. Up to 64 KiB of JSON stays in this tab until you reload.</p>
+      <form id="compose-form" autocomplete="off">
+        <label for="topic">Channel</label>
+        <input id="topic" value="orders" required maxlength="64">
+        <label for="draft">JSON payload</label>
+        <textarea id="draft" rows="7" spellcheck="false" required>{
+  "type": "order.fulfilled",
+  "order_id": "ord_0724",
+  "items": 3
+}</textarea>
+        <p id="issue" role="alert"></p>
+        <div>
+          <button type="button" id="cancel">Cancel</button>
+          <button class="primary" id="create">Add to inbox</button>
+        </div>
+      </form>
+    </dialog>
+    <template id="links">
+      <p class="demo-links">
+        <a href="https://github.com/giletto/spool#reproduce-it">Run with real HTTP ↗</a>
+        <a href="./runtime.html" target="_blank" rel="noopener">Runtime and licenses</a>
+      </p>
+    </template>

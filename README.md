@@ -1,12 +1,22 @@
 # Spool
 
+**[Try the live fault lab](https://giletto.github.io/spool/)** · [Receiver code](spool/experiment.py) · [Failure tests](tests/test_http.py)
+
 **What did the receiver commit before the connection dropped?** Spool is a local webhook debugger with a failure experiment you can run against any captured payload.
 
 The sender gets no response, retries and sees HTTP 200. That sequence looks identical for two handlers. Check the database and one handler has written twice.
 
 ![Spool showing an invoice event with two inserts in the naive receiver and a reused effect in the idempotent receiver](docs/experiment.png)
 
+## Try the experiment online
+
+Select **Run experiment** and compare the effect IDs. The naive handler inserts a second row on retry. The idempotent handler points both receipts at one row. **Export JSON** saves the evidence. To repeat with a different input, use **New event** and enter a synthetic JSON body.
+
+The browser demo runs the Python inbox and SQLite transaction code in a worker using [Pyodide](https://giletto.github.io/spool/runtime.html). The HTTP exchange is simulated, including a missing first acknowledgement and a successful retry. Recorded timings cover the SQLite calls. **Replay** simulates a 202 response and adds a history entry. The browser accepts up to 64 KiB of UTF-8 JSON. Reload to clear the temporary inbox. No payloads are sent to an external service.
+
 ## Reproduce it
+
+The local version below drops a real loopback connection after the database commit.
 
 From this directory with Python 3.11 or newer, including the standard SQLite module, run
 
@@ -73,3 +83,15 @@ python3 -m unittest discover -s browser -v
 ```
 
 Set `BROWSER_CHANNEL=chrome` to use a local Chrome installation. These tests start their own temporary inbox and exercise the dashboard against the running server.
+
+### Build the Pages demo
+
+```sh
+python3 demo/build.py
+python3 demo/check_site.py
+python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/site
+```
+
+Open [the local demo](http://127.0.0.1:8000/). The first build downloads the Python runtime and license files and checks them against pinned SHA-256 digests. The test command uses the Playwright setup above. It compares the browser receipts with a real loopback experiment, checks offline interaction and exercises failure recovery. Set `DEMO_URL=https://giletto.github.io/spool/` to run it against the public site.
+
+GitHub Pages receives only the static build. The Python HTTP listener stays local.

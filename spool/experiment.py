@@ -75,6 +75,23 @@ class Ledger:
                 {"applied": bool(row["applied"]), "effect_id": row["effect_id"]} for row in rows
             ]
 
+    def result(self, mode: str, sends: list[dict]) -> dict:
+        """Pair the sender's observations with the receipts that actually committed."""
+        effects, receipts = self.inspect(mode)
+        if len(receipts) != len(sends):
+            raise ExperimentError("Receiver did not record both requests")
+        deliveries = [
+            {
+                "attempt": index,
+                "status": send["status"],
+                "error": send["error"],
+                "duration_ms": send["duration_ms"],
+                **receipt,
+            }
+            for index, (send, receipt) in enumerate(zip(sends, receipts, strict=True), start=1)
+        ]
+        return {"mode": mode, "effects": effects, "deliveries": deliveries}
+
 
 class Receiver(HTTPServer):
     def __init__(self, ledger: Ledger, body: bytes):
@@ -126,22 +143,7 @@ def experiment(event: dict) -> dict:
                 for mode in ("naive", "idempotent"):
                     target = Target(receiver.server_port, "/" + mode)
                     sends = [target.deliver(event, key=receiver.key) for _ in range(2)]
-                    effects, receipts = ledger.inspect(mode)
-                    if len(receipts) != len(sends):
-                        raise ExperimentError("Receiver did not record both requests")
-                    deliveries = [
-                        {
-                            "attempt": index,
-                            "status": send["status"],
-                            "error": send["error"],
-                            "duration_ms": send["duration_ms"],
-                            **receipt,
-                        }
-                        for index, (send, receipt) in enumerate(
-                            zip(sends, receipts, strict=True), start=1
-                        )
-                    ]
-                    runs.append({"mode": mode, "effects": effects, "deliveries": deliveries})
+                    runs.append(ledger.result(mode, sends))
             finally:
                 receiver.shutdown()
                 thread.join()

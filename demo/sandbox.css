@@ -1,0 +1,87 @@
+#startup:not([hidden]) ~ main {
+  display: none;
+}
+#startup {
+  max-width: 43rem;
+  margin: 14vh auto;
+  padding: 0 1.2rem;
+}
+#startup p {
+  margin: 1rem 0;
+}
+a {
+  color: var(--purple);
+  text-underline-offset: 3px;
+}
+#host {
+  font: inherit;
+  display: block;
+}
+#host a {
+  font-weight: 550;
+}
+.demo-links {
+  margin-block: 22px 32px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  font-size: 0.9rem;
+}
+#compose label {
+  display: block;
+  margin-top: 16px;
+  font-weight: 600;
+}
+#topic,
+#draft {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+#draft {
+  font: 14px/1.45 var(--mono);
+  padding: 12px;
+  resize: vertical;
+  border: 1px solid #b6bbca;
+  border-radius: 7px;
+  color: var(--ink);
+}
+#compose-form div {
+  display: flex;
+  justify-content: end;
+  gap: 8px;
+}
+#issue {
+  color: #a32b28;
+}
+#compose-form .primary {
+  background: var(--purple);
+  color: white;
+}
+@media (max-width: 760px) {
+  #status {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  #host {
+    font-size: 14px;
+    padding: 0;
+    border: 0;
+  }
+  #draft,
+  #topic {
+    font-size: 16px;
+  }
+}
+@media (max-width: 415px) {
+  #mode {
+    display: none;
+  }
+  header {
+    gap: 8px;
+    padding: 0 12px;
+  }
+}

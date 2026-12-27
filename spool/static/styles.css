@@ -1,6 +1,6 @@
 @font-face {
   font-family: Plex;
-  src: url(/plex.woff2) format('woff2');
+  src: url(./plex.woff2) format('woff2');
   font-weight: 100 700;
   font-display: swap;
 }

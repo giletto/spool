@@ -1,3 +1,6 @@
+const sandbox = document.documentElement.hasAttribute('data-sandbox')
+  ? await import('./sandbox.js')
+  : null
 const byId = (id) => document.getElementById(id)
 const views = document.querySelectorAll('[data-view]')
 const mobile = matchMedia('(max-width: 760px)')
@@ -26,6 +29,7 @@ function toast(message) {
 }
 
 async function api(path = '', method = 'GET', session) {
+  if (sandbox) return sandbox.request({ path, method })
   const headers = { 'X-Spool': '1' }
   if (session) headers['X-Spool-Session'] = session
   const response = await fetch('/api/events' + path, {
@@ -106,14 +110,27 @@ function renderExperiment() {
     const steps = element('ol', '', 'steps')
     for (const [name, description] of [
       ['Deliver', 'Send the captured body to both local handlers.'],
-      ['Disconnect', 'Commit each write, then close the socket without a reply.'],
+      [
+        'Disconnect',
+        sandbox
+          ? 'Commit each write, then suppress the reply.'
+          : 'Commit each write, then close the socket without a reply.',
+      ],
       ['Retry', 'Reuse the delivery key. Compare the resulting database rows.'],
     ]) {
       const item = element('li')
       item.append(element('strong', name), element('p', description))
       steps.append(item)
     }
-    panel.append(steps, element('p', 'Isolated local receivers only. Your replay target is excluded.'))
+    panel.append(
+      steps,
+      element(
+        'p',
+        sandbox
+          ? 'Runs in this tab. No webhooks are sent.'
+          : 'Isolated local receivers only. Your replay target is excluded.',
+      ),
+    )
     return
   }
   const grid = element('div', '', 'results')
@@ -137,7 +154,10 @@ function renderExperiment() {
       line.append(element('b', delivery.attempt === 1 ? 'First delivery' : 'Retry'), status)
       row.append(
         line,
-        element('code', (delivery.applied ? 'Inserted' : 'Reused') + ' effect #' + delivery.effect_id),
+        element(
+          'code',
+          (delivery.applied ? 'Inserted' : 'Reused') + ' effect #' + delivery.effect_id,
+        ),
         element('small', delivery.duration_ms + ' ms'),
       )
       column.append(row)
@@ -247,12 +267,13 @@ async function refresh(force = false) {
   try {
     const data = await api()
     if (request !== poll) return
-    byId('status').textContent = 'Listening'
+    byId('status').textContent = sandbox ? 'In this tab' : 'Listening'
     byId('status').classList.add('online')
     byId('mode').hidden = !data.demo
-    byId('storage').textContent = data.demo
-      ? 'Demo data disappears when the process stops.'
-      : 'This inbox persists in your local SQLite database.'
+    if (!sandbox)
+      byId('storage').textContent = data.demo
+        ? 'Demo data disappears when the process stops.'
+        : 'This inbox persists in your local SQLite database.'
     const key = JSON.stringify(data)
     if (key === lastInbox && !force) return
     lastInbox = key
@@ -264,6 +285,7 @@ async function refresh(force = false) {
       byId('prompt').close('no')
       toast('Server restarted. Inbox reloaded.')
     }
+    const firstLoad = !inbox
     inbox = data
     for (const id of results.keys()) if (!data.events.some((e) => e.id === id)) results.delete(id)
     const current = data.events.find((e) => e.id === active?.id)
@@ -271,10 +293,12 @@ async function refresh(force = false) {
       renderList()
     } else if (!current || current.received_at !== active.received_at) {
       await select(data.events[0]?.id)
+      if (sandbox && firstLoad && mobile.matches && active) document.body.classList.add('viewing')
     } else if (force || current.last_attempt_id !== active.last_attempt_id) {
       await select(current.id)
     } else renderList()
     updateButtons()
+    sandbox?.ready()
   } catch (error) {
     if (request !== poll) return
     byId('status').textContent = 'Disconnected'
@@ -364,13 +388,23 @@ async function copy(text) {
   }
 }
 
-byId('host').textContent = location.host
-byId('sample').textContent =
-  'curl -X POST ' +
-  location.origin +
-  '/in/orders -H \'Content-Type: application/json\' -d \'{"type":"order.created","id":42}\''
-byId('copy-sample').onclick = () => copy(byId('sample').textContent)
-byId('start').onclick = byId('connect').onclick = () => byId('guide').showModal()
+if (sandbox) {
+  sandbox.setup(async (id) => {
+    byId('query').value = ''
+    byId('filter').value = 'all'
+    show('fault')
+    await refresh(true)
+    await select(id, true)
+  })
+} else {
+  byId('host').textContent = location.host
+  byId('sample').textContent =
+    'curl -X POST ' +
+    location.origin +
+    '/in/orders -H \'Content-Type: application/json\' -d \'{"type":"order.created","id":42}\''
+  byId('copy-sample').onclick = () => copy(byId('sample').textContent)
+  byId('start').onclick = byId('connect').onclick = () => byId('guide').showModal()
+}
 byId('refresh').onclick = () => refresh(true)
 byId('filter').onchange = byId('query').oninput = renderList
 byId('run').onclick = () => perform('experiment', active)
@@ -394,6 +428,7 @@ byId('back').onclick = () => {
 }
 for (const button of views) button.onclick = () => show(button.dataset.view)
 refresh(true)
-setInterval(() => {
-  if (!document.hidden && !busy) refresh()
-}, 3000)
+if (!sandbox)
+  setInterval(() => {
+    if (!document.hidden && !busy) refresh()
+  }, 3000)
